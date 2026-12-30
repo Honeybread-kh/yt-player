@@ -3,18 +3,46 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>player</title>
-<style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%}</style>
+<style>
+html,body{margin:0;height:100%}
+body{display:flex;flex-direction:column}
+iframe{border:0;width:100%;flex:1;min-height:0}
+nav{display:flex;gap:8px;padding:6px 0 0}
+button{flex:1;height:48px;font:600 16px -apple-system,sans-serif;color:#fff;background:#3a3a3c;border:1px solid #8e8e93;border-radius:10px;touch-action:manipulation}
+button:disabled{opacity:.5}
+</style>
 <body>
 <script>
 const q = new URLSearchParams(location.search), v = q.get('v') || '';
 if (/^[A-Za-z0-9_-]{11}$/.test(v)) {
-  const p = new URLSearchParams({playsinline: 1, rel: 0});
-  for (const k of ['start', 'end']) if (/^\d+$/.test(q.get(k) || '')) p.set(k, q.get(k));
+  const p = new URLSearchParams({playsinline: 1, rel: 0, enablejsapi: 1, origin: location.origin});
+  const range = {};
+  for (const k of ['start', 'end']) if (/^\d+$/.test(q.get(k) || '')) { p.set(k, q.get(k)); range[k + 'Seconds'] = +q.get(k); }
   const f = document.createElement('iframe');
   f.referrerPolicy = 'strict-origin-when-cross-origin';
   f.allow = 'autoplay; encrypted-media; fullscreen';
   f.allowFullscreen = true;
   f.src = 'https://www.youtube.com/embed/' + v + '?' + p;
-  document.body.append(f);
+
+  const nav = document.createElement('nav');
+  const replay = document.createElement('button'), slow = document.createElement('button');
+  replay.textContent = '다시 듣기';
+  let rate = 1, player;
+  const label = () => slow.textContent = '천천히 (지금 ' + rate + '배속)';
+  label();
+  replay.disabled = slow.disabled = true;
+  replay.onclick = () => player.loadVideoById({videoId: v, ...range});
+  slow.onclick = () => { rate = rate === 1 ? 0.75 : 1; player.setPlaybackRate(rate); label(); };
+  nav.append(replay, slow);
+  document.body.append(f, nav);
+
+  window.onYouTubeIframeAPIReady = () => player = new YT.Player(f, {events: {
+    onReady: () => replay.disabled = slow.disabled = false,
+    // 새로 불러오면 배속이 1로 돌아갈 수 있어 재생될 때마다 다시 맞춘다
+    onStateChange: e => { if (e.data === YT.PlayerState.PLAYING && player.getPlaybackRate() !== rate) player.setPlaybackRate(rate); }
+  }});
+  const s = document.createElement('script');
+  s.src = 'https://www.youtube.com/iframe_api';
+  document.body.append(s);
 }
 </script>
